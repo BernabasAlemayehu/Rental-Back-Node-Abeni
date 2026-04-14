@@ -8,6 +8,7 @@ import { Role } from "../models/role";
 import { RoleClaim } from "../models/roleClaim";
 import { Op } from "sequelize";
 import { Staff } from "../models/staff";
+import { checkSubscriptionLimit } from "./subscriptionController";
 
 declare module "express-session" {
     interface SessionData{
@@ -100,6 +101,9 @@ const register = async (req: Request<{}, {}, RegisterRequest>, res: Response) =>
   if (fetchUser)
     return res.status(400).send("User Already Exists");
 
+  const canAdd = await checkSubscriptionLimit(req.session.user.ownerId, 'users');
+  if (!canAdd) return res.status(403).send("Subscription limit reached for users. Please upgrade.");
+
   const hashedPassword = bcrypt.hashSync(req.body.password, 10);
 
   // UN: admin@ra.ra PWD: #4asdfeE
@@ -110,6 +114,7 @@ const register = async (req: Request<{}, {}, RegisterRequest>, res: Response) =>
       phoneNumber: req.body.phoneNumber,
       userName: req.body.email,
       password: hashedPassword,
+      ownerId: req.session.user.ownerId
     });
 
     await UserRole.create({

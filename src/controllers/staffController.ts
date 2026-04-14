@@ -2,127 +2,156 @@ import { Request, Response } from "express";
 import { validationResult } from 'express-validator/'
 import { Staff } from "../models/staff";
 import { User } from "../models/user";
+import Salary from "../models/salary";
 import { StaffCreateUpdateRequest } from "../types";
 import { Notification } from "../models/notification";
 import { Sender } from "../notificationSender";
 import { Server } from "socket.io";
 
-const getStaff = async (req: Request<{}, {}, {}, {id: number}>, res: Response) => {
-    if(req.session.logged_in){
-        const errors = validationResult(req)
+export const getStaff = async (req: Request<{}, {}, {}, { id: number }>, res: Response) => {
+    if (!req.session.logged_in) return res.status(401).send('Unauthorized');
 
-        if(!errors.isEmpty())
-            return res.status(400).send(errors.formatWith(err => `${err.msg}`).array())
+    const ownerId = req.session.user.ownerId;
+    const staff = await Staff.findOne({
+        where: { id: req.query.id, ownerId },
+        attributes: { exclude: ['UserId'] },
+        include: [{ model: User, attributes: ['userName', 'phoneNumber'] }]
+    });
 
-        var staff = await Staff.findOne({where: {id: req.query.id},
-            attributes: {exclude: ['UserId']},
-            include: [{model: User, attributes: ['userName', 'phoneNumber']}]
-        })
-
-        if(!staff)
-            return res.status(404).send('Staff not found.')
-        
-        res.send(staff)
-    }
-    else 
-        res.send('UnAuthorized!')
+    if (!staff) return res.status(404).send('Staff not found.');
+    res.send(staff);
 }
 
-const getStaffs = async (req: Request, res: Response) => {
-    if(req.session.logged_in){
-        var staffes = await Staff.findAll({attributes: {exclude: ['UserId']},
-            include: [{model: User, attributes: ['userName', 'phoneNumber']}]
-        })
+export const getStaffs = async (req: Request, res: Response) => {
+    if (!req.session.logged_in) return res.status(401).send('Unauthorized');
 
-        for (let index = 0; index < staffes.length; index++) {
-            const element = staffes[index];
-        }        
+    const ownerId = req.session.user.ownerId;
+    const staffes = await Staff.findAll({
+        where: { ownerId },
+        attributes: { exclude: ['UserId'] },
+        include: [{ model: User, attributes: ['userName', 'phoneNumber'] }]
+    });
 
-        res.send(staffes)
-    }
-    else 
-        res.status(401).send('UnAuthorized!')
+    res.send(staffes);
 }
 
-const createStaff = async (req: Request<{}, {}, StaffCreateUpdateRequest>, res: Response) => {
-    console.log('------------- creating staff -------------------')
-    if(!req.session.logged_in)
-        return res.status(401).send('UnAuthorized!')
+export const createStaff = async (req: Request<{}, {}, StaffCreateUpdateRequest>, res: Response) => {
+    if (!req.session.logged_in) return res.status(401).send('Unauthorized');
 
-    const errors = validationResult(req)
-
-    if(!errors.isEmpty())
-        return res.status(400).send(errors.formatWith(err => `${err.msg}`).array())
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) return res.status(400).send(errors.array());
 
     try {
-        await Staff.create({
+        const staff = await Staff.create({
             firstName: req.body.firstName,
             middleName: req.body.middleName,
             lastName: req.body.lastName,
-            phoneNumber: req.body.phoneNumber
-        })
-
-        res.send('Staff created successfully')
-    } catch (error) {
-        var errorMessage = "";
-
-        error.errors.forEach((element: { message: string; }) => {
-            errorMessage += element.message + "\n";
+            phoneNumber: req.body.phoneNumber,
+            jobTitle: req.body.jobTitle,
+            baseSalary: req.body.baseSalary,
+            ownerId: req.session.user.ownerId
         });
 
-        return res.status(400).send(errorMessage);
+        res.status(201).json(staff);
+    } catch (error: any) {
+        res.status(400).send(error.message);
     }
 }
 
-const updateStaff = async (req: Request<{}, {}, StaffCreateUpdateRequest>, res: Response, io: Server) => {
-    console.log('------------- creating staff -------------------')
-    if(!req.session.logged_in)
-        return res.status(401).send('UnAuthorized!')
+export const updateStaff = async (req: Request<{}, {}, StaffCreateUpdateRequest>, res: Response, io?: Server) => {
+    if (!req.session.logged_in) return res.status(401).send('Unauthorized');
 
-    const errors = validationResult(req)
+    const ownerId = req.session.user.ownerId;
+    const staff = await Staff.findOne({ where: { id: req.body.id, ownerId } });
 
-    if(!errors.isEmpty())
-        return res.status(400).send(errors.formatWith(err => `${err.msg}`).array())
-
-    var staff = await Staff.findOne({where: {id: req.body.id}})
-
-    if(!staff)
-        return res.status(404).send("Staff not found!")
+    if (!staff) return res.status(404).send("Staff not found!");
 
     try {
-        await Staff.update({
-            firstName: req.body.firstName ? req.body.firstName : staff.dataValues.firstName,
-            middleName: req.body.middleName ? req.body.middleName : staff.dataValues.middleName,
-            lastName: req.body.lastName ? req.body.lastName : staff.dataValues.lastName,
-            phoneNumber: req.body.phoneNumber ? req.body.phoneNumber : staff.dataValues.phoneNumber
-        }, {where: {id: req.body.id}})
-
-        // Example of notification sending to SystemToadmin2@ra.ra
-        var notification = await Notification.create({
-            userName: "System",
-            group: "SystemToadmin2@ra.ra",
-            message: "Staff " + staff.dataValues.firstName + ' updated',
-            target: 1,
-            targetId: staff.id
-        })
-
-        Sender(io, [notification])
-
-        res.send('Staff updated successfully')
-    } catch (error) {
-        var errorMessage = "";
-
-        error.errors.forEach((element: { message: string; }) => {
-            errorMessage += element.message + "\n";
+        await staff.update({
+            firstName: req.body.firstName || staff.firstName,
+            middleName: req.body.middleName || staff.middleName,
+            lastName: req.body.lastName || staff.lastName,
+            phoneNumber: req.body.phoneNumber || staff.phoneNumber,
+            jobTitle: req.body.jobTitle || staff.jobTitle,
+            baseSalary: req.body.baseSalary || staff.baseSalary,
         });
 
-        return res.status(400).send(errorMessage);
+        if (io) {
+            const notification = await Notification.create({
+                userName: "System",
+                group: req.session.user.userName,
+                message: "Staff " + staff.firstName + ' updated',
+                target: 1,
+                targetId: staff.id,
+                ownerId: req.session.user.ownerId // If notification model has ownerId
+            } as any);
+            Sender(io, [notification]);
+        }
+
+        res.send('Staff updated successfully');
+    } catch (error: any) {
+        res.status(400).send(error.message);
     }
 }
 
-export {
-    getStaff,
-    getStaffs,
-    createStaff,
-    updateStaff
+// Payroll Logic
+export const generateMonthlyPayroll = async (req: Request, res: Response) => {
+    if (!req.session.logged_in) return res.status(401).send('Unauthorized');
+
+    const { month, year } = req.body;
+    const ownerId = req.session.user.ownerId;
+
+    try {
+        const staffList = await Staff.findAll({ where: { ownerId } });
+        const payroll = [];
+
+        for (const staff of staffList) {
+            if (staff.baseSalary > 0) {
+                const salary = await Salary.create({
+                    staffId: staff.id,
+                    amount: staff.baseSalary,
+                    month,
+                    year,
+                    status: 'Pending',
+                    ownerId
+                });
+                payroll.push(salary);
+            }
+        }
+        res.json({ message: `Generated ${payroll.length} salary records`, payroll });
+    } catch (error: any) {
+        res.status(500).send(error.message);
+    }
+}
+
+export const paySalary = async (req: Request, res: Response) => {
+    if (!req.session.logged_in) return res.status(401).send('Unauthorized');
+
+    const { id } = req.params;
+    const ownerId = req.session.user.ownerId;
+
+    try {
+        const salary = await Salary.findOne({ where: { id, ownerId } });
+        if (!salary) return res.status(404).send("Salary record not found");
+
+        await salary.update({ status: 'Paid', paidDate: new Date() });
+        res.send("Salary marked as paid");
+    } catch (error: any) {
+        res.status(500).send(error.message);
+    }
+}
+
+export const getSalaries = async (req: Request, res: Response) => {
+    if (!req.session.logged_in) return res.status(401).send('Unauthorized');
+    
+    const ownerId = req.session.user.ownerId;
+    try {
+        const salaries = await Salary.findAll({
+            where: { ownerId },
+            include: [Staff]
+        });
+        res.json(salaries);
+    } catch (error: any) {
+        res.status(500).send(error.message);
+    }
 }

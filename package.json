@@ -23,6 +23,7 @@
     "@types/express-validator": "^2.20.33",
     "@types/morgan": "^1.9.10",
     "@types/node": "^24.10.1",
+    "@types/nodemailer": "^8.0.0",
     "@types/pg": "^8.20.0",
     "@types/sequelize": "^4.28.20",
     "@types/socket.io": "^3.0.1",
@@ -42,9 +43,11 @@
     "express-validator": "^7.3.1",
     "fs": "^0.0.1-security",
     "morgan": "^1.10.1",
+    "nodemailer": "^8.0.5",
     "pg": "^8.20.0",
     "sequelize": "^6.37.7",
     "socket.io": "^4.8.1",
+    "stripe": "^22.0.1",
     "typescript": "^5.9.3"
   }
 }

@@ -8,6 +8,7 @@ class Tenant extends Model<InferAttributes<Tenant, { omit: "Contracts" }>> {
   email: string;
   phone: string;
   nationalId: string;
+  nationalIdUrl: string;
   Contracts: Contract[];
   ownerId: number;
 }
@@ -41,6 +42,10 @@ Tenant.init(
       type: DataTypes.STRING,
       allowNull: false,
       unique: true,
+    },
+    nationalIdUrl: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
     },
   },
   {

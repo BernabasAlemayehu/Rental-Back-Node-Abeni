@@ -11,6 +11,8 @@ class Staff extends Model<InferAttributes<Staff, { omit: "User" }>> {
   UserId: ForeignKey<number>;
   User: User;
   ownerId: number;
+  jobTitle: string; // 'Guard', 'Cleaner', 'Admin', etc.
+  baseSalary: number;
 }
 
 Staff.init(
@@ -40,6 +42,15 @@ Staff.init(
     UserId: {
       type: DataTypes.INTEGER,
     },
+    jobTitle: {
+        type: DataTypes.STRING(100),
+        allowNull: true,
+    },
+    baseSalary: {
+        type: DataTypes.DOUBLE,
+        allowNull: true,
+        defaultValue: 0
+    }
   },
   { indexes: [{ fields: ["ownerId"] }], sequelize },
 );

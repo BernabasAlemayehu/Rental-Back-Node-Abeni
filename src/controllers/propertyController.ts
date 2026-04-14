@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { Building } from "../models/building";
 import { Unit } from "../models/unit";
 import { validationResult } from "express-validator";
+import { checkSubscriptionLimit } from "./subscriptionController";
 
 // Building Controllers
 export const createBuilding = async (req: Request, res: Response) => {
@@ -11,6 +12,9 @@ export const createBuilding = async (req: Request, res: Response) => {
   if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
 
   try {
+    const canAdd = await checkSubscriptionLimit(req.session.user.ownerId, 'buildings');
+    if (!canAdd) return res.status(403).send("Subscription limit reached for buildings. Please upgrade.");
+
     const building = await Building.create({
       ...req.body,
       ownerId: req.session.user.ownerId,
@@ -73,6 +77,9 @@ export const createUnit = async (req: Request, res: Response) => {
   if (!req.session.logged_in) return res.status(401).send("Unauthorized");
 
   try {
+    const canAdd = await checkSubscriptionLimit(req.session.user.ownerId, 'units');
+    if (!canAdd) return res.status(403).send("Subscription limit reached for units. Please upgrade.");
+
     // Verify building belongs to owner
     const building = await Building.findOne({
       where: { id: req.body.buildingId, ownerId: req.session.user.ownerId },

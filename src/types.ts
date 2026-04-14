@@ -35,6 +35,8 @@ export interface StaffCreateUpdateRequest {
     middleName: string;
     lastName: string;
     phoneNumber: string;
+    jobTitle: string;
+    baseSalary: number;
 }
 
 export interface NotificationPayload {

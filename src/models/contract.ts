@@ -14,6 +14,7 @@ class Contract extends Model<
   startDate: Date;
   endDate: Date;
   status: string;
+  agreementUrl: string;
   ownerId: number;
 }
 
@@ -47,6 +48,10 @@ Contract.init(
     status: {
       type: DataTypes.STRING,
       allowNull: false,
+    },
+    agreementUrl: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
     },
   },
   {

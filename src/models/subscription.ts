@@ -8,6 +8,9 @@ class Subscription extends Model<InferAttributes<Subscription, {}>> {
   startDate: Date;
   endDate: Date;
   status: string;
+  maxBuildings: number;
+  maxUnits: number;
+  maxUsers: number;
 }
 
 Subscription.init(
@@ -36,6 +39,21 @@ Subscription.init(
     status: {
       type: DataTypes.STRING(125),
       allowNull: false,
+    },
+    maxBuildings: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 1,
+    },
+    maxUnits: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 10,
+    },
+    maxUsers: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 2,
     },
   },
   { sequelize },

@@ -18,14 +18,20 @@ import { notificationSeen, toGroup } from './controllers/notificationController'
 import { seeding } from './seed'
 import { createBuilding, deleteBuilding, getBuildings, updateBuilding, createUnit, deleteUnit, getUnits, updateUnit } from './controllers/propertyController'
 import { createTenant, getTenants, createContract, getContracts, terminateContract } from './controllers/tenantController'
-import { generateMonthlyRent, getPayments, recordPayment } from './controllers/paymentController'
+import { generateMonthlyRent, getPayments, recordPayment, calculateLateFees, getInvoice } from './controllers/paymentController'
+import { recordReading, getUtilities } from './controllers/utilityController'
+import { getDashboardStats, getBuildingPerformance } from './controllers/reportController'
+import { getExpenses, recordExpense } from './controllers/expenseController'
+import { generateMonthlyPayroll, getSalaries, paySalary } from './controllers/staffController'
+import { getMySubscription } from './controllers/subscriptionController'
+import { createCheckoutSession, stripeWebhook } from './controllers/paymentIntegrationController'
 
 const app = express()
 const server = http.createServer(app)
 
 const io = new Server(server, {
     cors: {
-        origin: ["http://localhost:3000", "http://192.168.100.23:3000", "http://192.168.100.4:3000"],
+        origin: ["http://localhost:3000", "http://localhost:5173", "http://192.168.100.23:3000", "http://192.168.100.4:3000"],
         methods: ["GET", "POST"],
         credentials: true,
     }
@@ -49,7 +55,7 @@ const SequelizeStore = require('connect-session-sequelize')(session.Store)
 
 app.use(
   cors({
-    origin: ["http://localhost:3000", "http://192.168.100.23:3000", "http://192.168.100.4:3000"],
+    origin: ["http://localhost:3000", "http://localhost:5173", "http://192.168.100.23:3000", "http://192.168.100.4:3000"],
     methods: ["GET", "POST", "DELETE", "UPDATE", "PUT", "PATCH"],
     credentials: true,
   })
@@ -207,6 +213,32 @@ app.put('/contracts/:id/terminate', terminateContract)
 app.get('/payments', getPayments)
 app.post('/payments', recordPayment)
 app.post('/payments/generate-rent', generateMonthlyRent)
+app.post('/payments/calculate-late-fees', calculateLateFees)
+app.get('/payments/:id/invoice', getInvoice)
+
+// Utility Routes
+app.get('/utilities', getUtilities)
+app.post('/utilities/reading', recordReading)
+
+// Report & Dashboard Routes
+app.get('/dashboard/stats', getDashboardStats)
+app.get('/reports/buildings', getBuildingPerformance)
+
+// Expense Routes
+app.get('/expenses', getExpenses)
+app.post('/expenses', recordExpense)
+
+// HR Payroll Routes
+app.get('/salaries', getSalaries)
+app.post('/salaries/generate-payroll', generateMonthlyPayroll)
+app.put('/salaries/:id/pay', paySalary)
+
+// Subscription Routes
+app.get('/subscription/my', getMySubscription)
+
+// Stripe Payment Routes
+app.post('/checkout/session', createCheckoutSession)
+app.post('/webhook/stripe', express.raw({ type: 'application/json' }), stripeWebhook)
 
 server.listen(port, () => {
   console.log(`Server is running on http://localhost:${port}`)
